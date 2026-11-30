@@ -29,12 +29,14 @@ export function loadConfig(env = process.env) {
   const publicUrl = lerUrlPublica(env.PUBLIC_URL, isProduction, problemas);
   const csrfSecret = lerSegredo(env.CSRF_SECRET, 'CSRF_SECRET', problemas);
   const usersFile = resolve(env.USERS_FILE || 'data/usuarios.json');
+  const jwtKeysDir = resolve(env.JWT_KEYS_DIR || 'keys');
+  const jwtActiveKid = lerKid(env.JWT_ACTIVE_KID, problemas);
 
   if (problemas.length > 0) {
     throw new ConfigError(problemas);
   }
 
-  return Object.freeze({ nodeEnv, isProduction, host, port, publicUrl, cookieStore: publicUrl.startsWith('https:'), csrfSecret, usersFile, });
+  return Object.freeze({ nodeEnv, isProduction, host, port, publicUrl, cookieStore: publicUrl.startsWith('https:'), csrfSecret, usersFile, jwtKeysDir, jwtActiveKid });
 }
 
 function lerPorta(valor, padrao, problemas) {
@@ -78,4 +80,19 @@ function lerSegredo(valor, nome, problemas) {
         return undefined;
     } 
     return valor;
+}
+
+
+const FORMATO_KID = /^[A-Za-z0-9-]{1,64}$/;
+
+function lerKid(valor, problemas) {
+  if (!valor) {
+    problemas.push('JWT_ACTIVE_KID é obrigatória (gere com: npm run chaves)');
+    return undefined;
+  }
+  if (!FORMATO_KID.test(valor)) {
+    problemas.push('JWT_ACTIVE_KID só pode ter letras, números e hífen (até 64)');
+    return undefined;
+  }
+  return valor;
 }

@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { envBase } from '../helpers/ambiente.js';
 import { join } from 'node:path';
 import { loadConfig, ConfigError } from '../../src/config/index.js';
 
-const SEGREDO = 'oIlSEAzkagv78rB3vTy1K5INkzFVSc3AJFxsyDfoU5A'
-const base = { PUBLIC_URL: 'http://localhost:3000', CSRF_SECRET: SEGREDO };
+const base = { ...envBase, NODE_ENV: undefined };
 
 test('usa padrões seguros quando a variável não existe', () => {
   const config = loadConfig(base);
@@ -22,11 +22,11 @@ test('recusa porta inválida', () => {
 });
 
 test('em produção exige loopback e https, e lista os dois problemas', () => {
-  const env = {
+ const env = {
+    ...base,
     NODE_ENV: 'production',
     HOST: '0.0.0.0',
     PUBLIC_URL: 'http://auth.contoso.local',
-    CSRF_SECRET: SEGREDO,
   };
   assert.throws(
     () => loadConfig(env),
@@ -55,4 +55,14 @@ test('recusa segredo curto sem mostrar o valor na mensagem', () => {
 test('usa data/usuarios.json como arquivo de usuários padrão', () => {
   const config = loadConfig(base);
   assert.ok(config.usersFile.endsWith(join('data', 'usuarios.json')));
+});
+
+test('não sobe sem JWT_ACTIVE_KID', () => {
+  assert.throws(() => loadConfig({ ...base, JWT_ACTIVE_KID: undefined }), /JWT_ACTIVE_KID/);
+});
+
+test('recusa kid que tenta sair da pasta de chaves', () => {
+  for (const kid of ['../segredo', 'a/b', 'a\\b', 'chave.key']) {
+    assert.throws(() => loadConfig({ ...base, JWT_ACTIVE_KID: kid }), /JWT_ACTIVE_KID/);
+  }
 });

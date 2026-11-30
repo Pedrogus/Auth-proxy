@@ -14,7 +14,8 @@
 | Versão | Data | Mudança |
 |---|---|---|
 | 0.1 | 19/11/2026 | Backlog inicial só com Entra ID (MSAL) |
-| 0.2 | 25/11/2026 | Login AD via LDAPS + JWT primeiro; Entra ID vira fase B; LDAPS fica como contingência |
+| 0.2 | 24/11/2026 | Login com CRSF e estrutura do projeto com router |
+| 0.3 | 26/11/2026 | Login AD via LDAPS + JWT primeiro; Entra ID vira fase B; LDAPS fica como contingência |
 
 ---
 

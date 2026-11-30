@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config/index.js';
+import { envBase } from '../helpers/ambiente.js';
 
 const PUBLIC_URL = 'http://localhost:3000';
 
@@ -21,11 +22,7 @@ const provedorFalso = {
   },
 };
 
-const config = loadConfig({
-  NODE_ENV: 'test',
-  PUBLIC_URL,
-  CSRF_SECRET: 'segredo-de-teste-com-mais-de-32-caracteres',
-});
+const config = loadConfig(envBase);
 
 const app = createApp(config, { provedor: provedorFalso });
 
