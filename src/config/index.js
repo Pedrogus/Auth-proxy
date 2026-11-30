@@ -2,6 +2,8 @@ import { resolve } from 'node:path';
 
 const AMBIENTES = ['development', 'test', 'production'];
 const LOOPBACK = ['127.0.0.1', '::1', 'localhost'];
+export const FORMATO_KID = /^[A-Za-z0-9-]{1,64}$/;
+
 
 export class ConfigError extends Error {
   constructor(problemas) {
@@ -82,8 +84,6 @@ function lerSegredo(valor, nome, problemas) {
     return valor;
 }
 
-
-const FORMATO_KID = /^[A-Za-z0-9-]{1,64}$/;
 
 function lerKid(valor, problemas) {
   if (!valor) {
