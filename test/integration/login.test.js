@@ -4,27 +4,14 @@ import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config/index.js';
 import { envBase } from '../helpers/ambiente.js';
+import { provedorFalso } from '../helpers/provedor.js';
+import { criarTokensDeTeste } from '../helpers/tokens.js';
 
-const PUBLIC_URL = 'http://localhost:3000';
-
-
-//provedor
-const provedorFalso = {
-  chamadas: 0,
-  async autenticar(login, senha) {
-    this.chamadas += 1;
-    if (senha !== 'senha-correta') return { ok: false, motivo: 'credenciais_invalidas' };
-    if (login === 'ana.teste') {
-      return { ok: true, usuario: { nome: 'Ana Teste', email: 'ana.teste', grupo: 'User' } };
-    }
-    if (login === 'caio.inativo') return { ok: false, motivo: 'conta_desativada' };
-    return { ok: false, motivo: 'credenciais_invalidas' };
-  },
-};
+const PUBLIC_URL = envBase.PUBLIC_URL;
 
 const config = loadConfig(envBase);
-
-const app = createApp(config, { provedor: provedorFalso });
+const tokens = await criarTokensDeTeste(PUBLIC_URL);
+const app = createApp(config, { provedor: provedorFalso, tokens });
 
 // Abre o /login e devolve o token que veio escondido no formulário
 async function abrirLogin(agent) {
@@ -39,6 +26,8 @@ function enviar(cliente, campos, origin = PUBLIC_URL) {
   if (origin) req.set('Origin', origin);
   return req.send(campos);
 }
+
+// ---------- GET /login ----------
 
 test('GET /login entrega formulário com token e cookie protegido', async () => {
   const agent = request.agent(app);
@@ -55,15 +44,20 @@ test('GET /login entrega formulário com token e cookie protegido', async () => 
   assert.match(cookie, /SameSite=Strict/);
 });
 
-test('login correto devolve nome e grupo e apaga o cookie CSRF', async () => {
+// ---------- POST /login: credenciais ----------
+
+test('login correto grava a sessão, apaga o CSRF e redireciona para /me', async () => {
   const agent = request.agent(app);
   const { token } = await abrirLogin(agent);
 
   const res = await enviar(agent, { _csrf: token, usuario: 'ana.teste', senha: 'senha-correta' });
+  const cookies = res.headers['set-cookie'].join(';');
 
-  assert.equal(res.status, 200);
-  assert.deepEqual(res.body, { nome: 'Ana Teste', email: 'ana.teste', grupo: 'User' });
-  assert.match(res.headers['set-cookie'].join(';'), /csrf=;.*Expires=Thu, 01 Jan 1970/);
+  assert.equal(res.status, 303);
+  assert.equal(res.headers.location, '/me');
+  assert.match(cookies, /sessao=[^;]+;.*HttpOnly/);
+  assert.match(cookies, /SameSite=Lax/);
+  assert.match(cookies, /csrf=;.*Expires=Thu, 01 Jan 1970/);
 });
 
 test('senha errada responde 401 com formulário novo', async () => {
@@ -97,13 +91,15 @@ test('sem CSRF válido, o provedor nem é consultado', async () => {
   assert.equal(provedorFalso.chamadas, 0);
 });
 
-test('falha no provedor vira 500 genérico, sem detalhes', async () => {
+test('falha no provedor vira 500 genérico, sem detalhes', async (t) => {
+  const logDeErro = t.mock.method(console, 'error', () => {});
+
   const provedorQuebrado = {
     async autenticar() {
       throw new Error('detalhe interno que não pode vazar');
     },
   };
-  const appQuebrado = createApp(config, { provedor: provedorQuebrado });
+  const appQuebrado = createApp(config, { provedor: provedorQuebrado, tokens });
   const agent = request.agent(appQuebrado);
   const { token } = await abrirLogin(agent);
 
@@ -111,7 +107,10 @@ test('falha no provedor vira 500 genérico, sem detalhes', async () => {
 
   assert.equal(res.status, 500);
   assert.deepEqual(res.body, { erro: 'Erro interno' });
+  assert.equal(logDeErro.mock.callCount(), 1); // o erro foi para o log
 });
+
+// ---------- POST /login: CSRF e origem ----------
 
 test('POST sem token é recusado', async () => {
   const agent = request.agent(app);
@@ -160,6 +159,8 @@ test('recusa devolve formulário novo, pronto para tentar de novo', async () => 
   assert.match(res.headers['content-type'], /text\/html/);
   assert.ok(novoToken, 'formulário de recusa sem token novo');
 });
+
+// ---------- limites ----------
 
 test('formulário maior que 10 KB é recusado sem virar erro 500', async () => {
   const agent = request.agent(app);

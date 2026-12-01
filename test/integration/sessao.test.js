@@ -1,0 +1,77 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+import { createApp } from '../../src/app.js';
+import { loadConfig } from '../../src/config/index.js';
+import { envBase } from '../helpers/ambiente.js';
+import { provedorFalso } from '../helpers/provedor.js';
+import { criarTokensDeTeste } from '../helpers/tokens.js';
+import { logar } from '../helpers/login.js';
+
+const tokens = await criarTokensDeTeste(envBase.PUBLIC_URL);
+const app = createApp(loadConfig(envBase), { provedor: provedorFalso, tokens });
+
+test('sem sessão, o navegador é mandado para o login', async () => {
+  const res = await request(app).get('/me').set('Accept', 'text/html');
+
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.location, '/login');
+});
+
+test('sem sessão, uma API recebe 401', async () => {
+  const res = await request(app).get('/me').set('Accept', 'application/json');
+
+  assert.equal(res.status, 401);
+  assert.deepEqual(res.body, { erro: 'Não autenticado' });
+});
+
+test('depois do login, /me devolve o usuário e não vai para cache', async () => {
+  const agent = request.agent(app);
+  await logar(agent, 'ana.teste');
+
+  const res = await agent.get('/me').set('Accept', 'application/json');
+
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body, { nome: 'Ana Teste', email: 'ana.teste', grupo: 'User' });
+  assert.equal(res.headers['cache-control'], 'no-store');
+});
+
+test('usuário do grupo User não entra na área de admin', async () => {
+  const agent = request.agent(app);
+  await logar(agent, 'ana.teste');
+
+  const res = await agent.get('/admin').set('Accept', 'application/json');
+
+  assert.equal(res.status, 403);
+  assert.deepEqual(res.body, { erro: 'Acesso negado' });
+});
+
+test('usuário do grupo Admin entra na área de admin', async () => {
+  const agent = request.agent(app);
+  await logar(agent, 'bia.admin');
+
+  const res = await agent.get('/admin').set('Accept', 'application/json');
+
+  assert.equal(res.status, 200);
+});
+
+test('cookie de sessão adulterado é tratado como sem sessão', async () => {
+  const res = await request(app)
+    .get('/admin')
+    .set('Accept', 'application/json')
+    .set('Cookie', 'sessao=eyJhbGciOiJub25lIn0.eyJyb2xlcyI6WyJBZG1pbiJdfQ.');
+
+  assert.equal(res.status, 401);
+});
+
+test('token válido de outro sistema não abre sessão aqui', async () => {
+  const outroSistema = await criarTokensDeTeste('http://outro-sistema.local');
+  const tokenAlheio = await outroSistema.emitir({ nome: 'X', email: 'x', grupo: 'Admin' });
+
+  const res = await request(app)
+    .get('/admin')
+    .set('Accept', 'application/json')
+    .set('Cookie', `sessao=${tokenAlheio}`);
+
+  assert.equal(res.status, 401);
+});

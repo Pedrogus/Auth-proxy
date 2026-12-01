@@ -3,9 +3,11 @@ import cookieParser from 'cookie-parser';
 import { criarCsrf } from './security/csrf.js';
 import { healthRouter } from './routes/health.js';
 import { loginRouter } from './routes/login.js';
+import { criarCookieSessao } from './security/sessao.js';
+import { sessaoRouter } from './routes/sessao.js';
 
-export function createApp(config, { provedor } = {}) {
-  const app = express();
+export function createApp(config, { provedor, tokens } = {}) {
+    const app = express();
 
   app.set('env', config.nodeEnv);
   app.disable('x-powered-by');
@@ -14,9 +16,11 @@ export function createApp(config, { provedor } = {}) {
   app.use(cookieParser());
 
   const csrf = criarCsrf({ secret: config.csrfSecret, secure: config.cookieSecure });
+  const sessao = criarCookieSessao({ secure: config.cookieSecure });
 
   app.use(healthRouter());
-  app.use(loginRouter({ csrf, publicUrl: config.publicUrl, provedor }));
+  app.use(loginRouter({ csrf, publicUrl: config.publicUrl, provedor, tokens, sessao }));
+  app.use(sessaoRouter({ tokens, sessao }));
 
   app.use((_req, res) => {
     res.status(404).json({ erro: 'Não encontrado' });

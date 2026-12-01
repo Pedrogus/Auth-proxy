@@ -1,5 +1,7 @@
 import { criarProvedorLocal } from './auth/local/provedor.js';
 import { loadConfig, ConfigError } from './config/index.js';
+import { carregarChaves } from './token/chaves.js';
+import { criarServicoToken } from './token/jwt.js';
 import { createApp } from './app.js';
 
 let config;
@@ -14,14 +16,17 @@ try {
 }
 
 let provedor;
+let tokens;
 try {
   provedor = await criarProvedorLocal(config.usersFile);
+  const chaves = await carregarChaves(config.jwtKeysDir, config.jwtActiveKid);
+  tokens = criarServicoToken({ chaves, issuer: config.publicUrl });
 } catch (erro) {
   console.error(erro.message);
   process.exit(1);
 }
 
-const app = createApp(config, { provedor });
+const app = createApp(config, { provedor, tokens });
 
 const server = app.listen(config.port, config.host, (erro) => {
   if (erro) return; // tratado no server.on('error')
