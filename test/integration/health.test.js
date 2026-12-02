@@ -3,13 +3,9 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config/index.js';
+import { envBase } from '../helpers/ambiente.js';
 
-const config = loadConfig({
-  NODE_ENV: 'test',
-  PUBLIC_URL: 'http://localhost:3000',
-  CSRF_SECRET: 'segredo-de-teste-com-mais-de-32-caracteres',
-});
-const app = createApp(config);
+const app = createApp(loadConfig(envBase));
 
 test('GET /health responde 200 só com o status', async () => {
   const res = await request(app).get('/health');

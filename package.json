@@ -12,14 +12,16 @@
   "scripts": {
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
     "start": "node src/server.js",
-    "test": "node --test",
+    "test": "node --test \"test/**/*.test.js\"",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "hash": "node scripts/gerar-hash.js"
+    "hash": "node scripts/gerar-hash.js",
+    "chaves": "node scripts/gerar-chaves.js"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",
-    "express": "^5.x.x"
+    "express": "^5.x.x",
+    "jose": "^6.2.18"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

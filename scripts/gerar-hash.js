@@ -1,6 +1,7 @@
 import { stdin, stdout } from 'node:process';
 import { gerarHash } from '../src/security/senha.js';
 
+
 const ENTER = ['\r', '\n'];
 const CTRL_C = '\u0003';
 const BACKSPACE = ['\u0008', '\u007f'];
