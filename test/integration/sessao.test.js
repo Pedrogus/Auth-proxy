@@ -3,13 +3,20 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config/index.js';
+import { criarRepositorioRefresh } from '../../src/store/refresh.js';
 import { envBase } from '../helpers/ambiente.js';
 import { provedorFalso } from '../helpers/provedor.js';
 import { criarTokensDeTeste } from '../helpers/tokens.js';
 import { logar } from '../helpers/login.js';
 
 const tokens = await criarTokensDeTeste(envBase.PUBLIC_URL);
-const app = createApp(loadConfig(envBase), { provedor: provedorFalso, tokens });
+const app = createApp(loadConfig(envBase), {
+  provedor: provedorFalso,
+  tokens,
+  refresh: criarRepositorioRefresh(':memory:'),
+});
+
+// ---------- sem sessão ----------
 
 test('sem sessão, o navegador é mandado para o login', async () => {
   const res = await request(app).get('/me').set('Accept', 'text/html');
@@ -24,6 +31,8 @@ test('sem sessão, uma API recebe 401', async () => {
   assert.equal(res.status, 401);
   assert.deepEqual(res.body, { erro: 'Não autenticado' });
 });
+
+// ---------- com sessão e grupos ----------
 
 test('depois do login, /me devolve o usuário e não vai para cache', async () => {
   const agent = request.agent(app);
@@ -55,7 +64,10 @@ test('usuário do grupo Admin entra na área de admin', async () => {
   assert.equal(res.status, 200);
 });
 
+// ---------- ataques ----------
+
 test('cookie de sessão adulterado é tratado como sem sessão', async () => {
+  // JWT escrito à mão com alg "none" e roles ["Admin"]
   const res = await request(app)
     .get('/admin')
     .set('Accept', 'application/json')
@@ -74,4 +86,26 @@ test('token válido de outro sistema não abre sessão aqui', async () => {
     .set('Cookie', `sessao=${tokenAlheio}`);
 
   assert.equal(res.status, 401);
+});
+
+// ---------- renovação ----------
+
+test('JWT inválido com refresh válido renova a sessão sozinho', async () => {
+  const login = await logar(request.agent(app), 'ana.teste');
+  const cookieRefresh = login.headers['set-cookie']
+    .find((c) => c.startsWith('refresh='))
+    .split(';')[0];
+
+  const res = await request(app)
+    .get('/me')
+    .set('Accept', 'application/json')
+    .set('Cookie', `sessao=vencido; ${cookieRefresh}`);
+
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body, { nome: 'Ana Teste', email: 'ana.teste', grupo: 'User' });
+
+  const novos = res.headers['set-cookie'].join(';');
+  assert.match(novos, /sessao=[^;]+/);
+  assert.match(novos, /refresh=[^;]+/);
+  assert.ok(!novos.includes(cookieRefresh), 'o refresh deveria ter sido trocado');
 });

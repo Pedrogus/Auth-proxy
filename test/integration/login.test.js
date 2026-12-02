@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config/index.js';
+import { criarRepositorioRefresh } from '../../src/store/refresh.js';
 import { envBase } from '../helpers/ambiente.js';
 import { provedorFalso } from '../helpers/provedor.js';
 import { criarTokensDeTeste } from '../helpers/tokens.js';
@@ -11,7 +12,11 @@ const PUBLIC_URL = envBase.PUBLIC_URL;
 
 const config = loadConfig(envBase);
 const tokens = await criarTokensDeTeste(PUBLIC_URL);
-const app = createApp(config, { provedor: provedorFalso, tokens });
+const app = createApp(config, {
+  provedor: provedorFalso,
+  tokens,
+  refresh: criarRepositorioRefresh(':memory:'),
+});
 
 // Abre o /login e devolve o token que veio escondido no formulário
 async function abrirLogin(agent) {
@@ -56,6 +61,7 @@ test('login correto grava a sessão, apaga o CSRF e redireciona para /me', async
   assert.equal(res.status, 303);
   assert.equal(res.headers.location, '/me');
   assert.match(cookies, /sessao=[^;]+;.*HttpOnly/);
+  assert.match(cookies, /refresh=[^;]+;.*HttpOnly/);
   assert.match(cookies, /SameSite=Lax/);
   assert.match(cookies, /csrf=;.*Expires=Thu, 01 Jan 1970/);
 });
@@ -99,7 +105,11 @@ test('falha no provedor vira 500 genérico, sem detalhes', async (t) => {
       throw new Error('detalhe interno que não pode vazar');
     },
   };
-  const appQuebrado = createApp(config, { provedor: provedorQuebrado, tokens });
+  const appQuebrado = createApp(config, {
+    provedor: provedorQuebrado,
+    tokens,
+    refresh: criarRepositorioRefresh(':memory:'),
+  });
   const agent = request.agent(appQuebrado);
   const { token } = await abrirLogin(agent);
 

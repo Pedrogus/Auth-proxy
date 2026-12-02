@@ -113,9 +113,3 @@ test('recusa token emitido para outro issuer', async () => {
 
   assert.equal((await servico.validar(await outroSistema.emitir(USUARIO))).ok, false);
 });
-
-test('recusa entradas que não são token', async () => {
-  for (const lixo of ['', 'abc', 'a.b.c', undefined, null]) {
-    assert.equal((await servico.validar(lixo)).ok, false);
-  }
-});

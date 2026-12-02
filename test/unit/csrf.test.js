@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { criarCsrf, origemValida } from '../../src/security/csrf.js';
-
-const SEGREDO = 'oIlSEAzkagv78rB3vTy1K5INkzFVSc3AJFxsyDfoU5A';
+import { SEGREDO_TESTE as SEGREDO } from '../helpers/ambiente.js';
 
 function respostaFalsa() {
   const cookies = {};
