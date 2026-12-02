@@ -68,6 +68,22 @@ test('login correto grava a sessão, apaga o CSRF e redireciona para /me', async
 
 test('senha errada responde 401 com formulário novo', async () => {
   const agent = request.agent(app);
+  await abrirLogin(agent);
+  provedorFalso.chamadas = 0;
+
+  await enviar(agent, { usuario: 'ana.teste', senha: 'senha-correta' });
+
+  assert.equal(provedorFalso.chamadas, 0);
+});
+
+test('falha no provedor vira 500 genérico, sem detalhes', async () => {
+  const provedorQuebrado = {
+    async autenticar() {
+      throw new Error('detalhe interno que não pode vazar');
+    },
+  };
+  const appQuebrado = createApp(config, { provedor: provedorQuebrado });
+  const agent = request.agent(appQuebrado);
   const { token } = await abrirLogin(agent);
 
   const res = await enviar(agent, { _csrf: token, usuario: 'ana.teste', senha: 'errada' });
