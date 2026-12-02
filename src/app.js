@@ -20,7 +20,7 @@ export function createApp(config, { provedor, tokens, refresh } = {}) {
 
   app.use(healthRouter());
   app.use(loginRouter({ csrf, publicUrl: config.publicUrl, provedor, tokens, sessao, refresh }));
-  app.use(sessaoRouter({ tokens, sessao, refresh }))
+  app.use(sessaoRouter({ tokens, sessao, refresh, publicUrl: config.publicUrl }));
 
   app.use((_req, res) => {
     res.status(404).json({ erro: 'Não encontrado' });

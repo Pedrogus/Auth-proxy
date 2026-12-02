@@ -109,3 +109,53 @@ test('JWT inválido com refresh válido renova a sessão sozinho', async () => {
   assert.match(novos, /refresh=[^;]+/);
   assert.ok(!novos.includes(cookieRefresh), 'o refresh deveria ter sido trocado');
 });
+
+// ---------- logout ----------
+
+test('logout apaga os cookies e manda para o login', async () => {
+  const agent = request.agent(app);
+  await logar(agent, 'ana.teste');
+
+  const res = await agent.post('/logout').set('Origin', envBase.PUBLIC_URL);
+  const cookies = res.headers['set-cookie'].join(';');
+
+  assert.equal(res.status, 303);
+  assert.equal(res.headers.location, '/login');
+  assert.match(cookies, /sessao=;.*Expires=Thu, 01 Jan 1970/);
+  assert.match(cookies, /refresh=;.*Expires=Thu, 01 Jan 1970/);
+});
+
+test('depois do logout, o refresh antigo não renova mais a sessão', async () => {
+  const agent = request.agent(app);
+  const login = await logar(agent, 'ana.teste');
+  const cookieRefresh = login.headers['set-cookie']
+    .find((c) => c.startsWith('refresh='))
+    .split(';')[0];
+
+  await agent.post('/logout').set('Origin', envBase.PUBLIC_URL);
+
+  // simula alguém que guardou o refresh antes do logout
+  const res = await request(app)
+    .get('/me')
+    .set('Accept', 'application/json')
+    .set('Cookie', `sessao=vencido; ${cookieRefresh}`);
+
+  assert.equal(res.status, 401);
+});
+
+test('logout vindo de outra origem é recusado e a sessão continua', async () => {
+  const agent = request.agent(app);
+  await logar(agent, 'ana.teste');
+
+  const res = await agent.post('/logout').set('Origin', 'http://evil.example');
+  const me = await agent.get('/me').set('Accept', 'application/json');
+
+  assert.equal(res.status, 403);
+  assert.equal(me.status, 200);
+});
+
+test('logout sem estar logado não quebra', async () => {
+  const res = await request(app).post('/logout').set('Origin', envBase.PUBLIC_URL);
+
+  assert.equal(res.status, 303);
+});
