@@ -113,3 +113,25 @@ test('recusa token emitido para outro issuer', async () => {
 
   assert.equal((await servico.validar(await outroSistema.emitir(USUARIO))).ok, false);
 });
+
+// ---------- rotação ----------
+
+test('depois da rotação, tokens da chave antiga continuam válidos', async () => {
+  const tokenAntigo = await servico.emitir(USUARIO); // assinado com kid-a
+
+  // mesma pasta (kid-a e kid-b), mas agora a ativa é a kid-b
+  const servicoNovo = criarServicoToken({ chaves: await carregarChaves(pasta, 'kid-b'), issuer: ISSUER });
+
+  assert.equal((await servicoNovo.validar(tokenAntigo)).ok, true);
+  assert.equal(decodeProtectedHeader(await servicoNovo.emitir(USUARIO)).kid, 'kid-b');
+});
+
+test('chave antiga removida: tokens dela deixam de valer', async () => {
+  const tokenAntigo = await servico.emitir(USUARIO); // assinado com kid-a
+
+  const soNova = mkdtempSync(join(tmpdir(), 'auth-proxy-so-nova-'));
+  escreverChave(soNova, 'kid-c');
+  const servicoSoNova = criarServicoToken({ chaves: await carregarChaves(soNova, 'kid-c'), issuer: ISSUER });
+
+  assert.equal((await servicoSoNova.validar(tokenAntigo)).ok, false);
+});
