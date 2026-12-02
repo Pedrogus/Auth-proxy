@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { exigirLogin, exigirGrupo } from '../middleware/autenticacao.js';
 
-export function sessaoRouter({ tokens, sessao }) {
+export function sessaoRouter({ tokens, sessao, refresh }) {
   const router = Router();
-  const logado = exigirLogin({ tokens, sessao });
+  const logado = exigirLogin({ tokens, sessao, refresh });
 
   // Quem sou eu? Útil pro front e pros testes.
   router.get('/me', logado, (req, res) => {

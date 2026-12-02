@@ -33,12 +33,13 @@ export function loadConfig(env = process.env) {
   const usersFile = resolve(env.USERS_FILE || 'data/usuarios.json');
   const jwtKeysDir = resolve(env.JWT_KEYS_DIR || 'keys');
   const jwtActiveKid = lerKid(env.JWT_ACTIVE_KID, problemas);
+  const sessionDbFile = resolve(env.SESSION_DB_FILE || 'data/sessoes.db');
 
   if (problemas.length > 0) {
     throw new ConfigError(problemas);
   }
 
-  return Object.freeze({ nodeEnv, isProduction, host, port, publicUrl, cookieStore: publicUrl.startsWith('https:'), csrfSecret, usersFile, jwtKeysDir, jwtActiveKid });
+  return Object.freeze({ nodeEnv, isProduction, host, port, publicUrl, cookieStore: publicUrl.startsWith('https:'), csrfSecret, usersFile, jwtKeysDir, jwtActiveKid, sessionDbFile });
 }
 
 function lerPorta(valor, padrao, problemas) {

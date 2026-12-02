@@ -1,7 +1,21 @@
 
-export function exigirLogin({ tokens, sessao }) {
+export function exigirLogin({ tokens, sessao, refresh }) {
   return async (req, res, next) => {
-    const resultado = await tokens.validar(sessao.ler(req));
+    let resultado = await tokens.validar(sessao.lerJwt(req));
+
+    // JWT inválido ou vencido: tenta renovar com o refresh
+    if (!resultado.ok) {
+      const girado = refresh.girar(sessao.lerRefresh(req));
+
+      if (girado.ok) {
+        const jwt = await tokens.emitir(girado.usuario, { metodo: girado.metodo });
+        sessao.gravar(res, jwt, girado.token);
+        resultado = { ok: true, usuario: girado.usuario };
+      } else if (girado.motivo !== 'ausente') {
+        // tinha refresh, mas não serve mais: limpa os cookies velhos
+        sessao.limpar(res);
+      }
+    }
 
     if (!resultado.ok) {
       if (req.accepts(['html', 'json']) === 'html') {

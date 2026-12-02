@@ -6,7 +6,7 @@ import { loginRouter } from './routes/login.js';
 import { criarCookieSessao } from './security/sessao.js';
 import { sessaoRouter } from './routes/sessao.js';
 
-export function createApp(config, { provedor, tokens } = {}) {
+export function createApp(config, { provedor, tokens, refresh } = {}) {
     const app = express();
 
   app.set('env', config.nodeEnv);
@@ -19,8 +19,8 @@ export function createApp(config, { provedor, tokens } = {}) {
   const sessao = criarCookieSessao({ secure: config.cookieSecure });
 
   app.use(healthRouter());
-  app.use(loginRouter({ csrf, publicUrl: config.publicUrl, provedor, tokens, sessao }));
-  app.use(sessaoRouter({ tokens, sessao }));
+  app.use(loginRouter({ csrf, publicUrl: config.publicUrl, provedor, tokens, sessao, refresh }));
+  app.use(sessaoRouter({ tokens, sessao, refresh }))
 
   app.use((_req, res) => {
     res.status(404).json({ erro: 'Não encontrado' });

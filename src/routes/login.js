@@ -12,7 +12,7 @@ const STATUS = {
   conta_desativada: 403,
 };
 
-export function loginRouter({ csrf, publicUrl, provedor, tokens, sessao }) {
+export function loginRouter({ csrf, publicUrl, provedor, tokens, sessao, refresh }) {
   const router = Router();
 
   // limite baixo: o formulário tem 3 campos curtos
@@ -40,8 +40,8 @@ export function loginRouter({ csrf, publicUrl, provedor, tokens, sessao }) {
       return enviarPagina(res, STATUS[resultado.motivo] ?? 401, MENSAGENS[resultado.motivo]);
     }
   csrf.limpar(res);
-    const jwt = await tokens.emitir(resultado.usuario);
-    sessao.gravar(res, jwt);
+    const jwt = await tokens.emitir(resultado.usuario, { metodo: 'local' });
+    sessao.gravar(res, jwt, refresh.criar(resultado.usuario, 'local'));
 
     // 303: depois de um POST, o navegador faz GET no destino.
     // Assim, apertar F5 não reenvia o formulário com a senha.

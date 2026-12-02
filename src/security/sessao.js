@@ -1,19 +1,27 @@
-const DURACAO_MS = 15 * 60 * 1000; // igual à validade do JWT
+const QUINZE_MINUTOS = 15 * 60 * 1000;
+const OITO_HORAS = 8 * 60 * 60 * 1000;
+
 
 export function criarCookieSessao({ secure }) {
-  const nome = secure ? '__Host-sessao' : 'sessao';
+  const prefixo = secure ? '__Host-' : '';
+  const nomes = { sessao: `${prefixo}sessao`, refresh: `${prefixo}refresh` };
   const opcoes = { httpOnly: true, secure, sameSite: 'lax', path: '/' };
-
+  
   return {
-    nome,
-    gravar(res, token) {
-      res.cookie(nome, token, { ...opcoes, maxAge: DURACAO_MS });
+    nomes,
+    gravar(res, jwt, refresh) {
+      res.cookie(nomes.sessao, jwt, { ...opcoes, maxAge: QUINZE_MINUTOS });
+      res.cookie(nomes.refresh, refresh, { ...opcoes, maxAge: OITO_HORAS });
     },
-    ler(req) {
-      return req.cookies?.[nome];
+    lerJwt(req) {
+      return req.cookies?.[nomes.sessao];
+    },
+    lerRefresh(req) {
+      return req.cookies?.[nomes.refresh];
     },
     limpar(res) {
-      res.clearCookie(nome, opcoes);
+      res.clearCookie(nomes.sessao, opcoes);
+      res.clearCookie(nomes.refresh, opcoes);
     },
   };
 }
